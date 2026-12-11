@@ -1,0 +1,346 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>X99 개발자 센터</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f3f5f9;
+      color: #202838;
+      font-family: Arial, sans-serif;
+    }
+    .wrap { max-width: 760px; margin: auto; padding: 22px 16px 50px; }
+    header { margin: 10px 0 24px; }
+    h1 { margin: 0; font-size: 27px; }
+    .sub { color: #758095; margin-top: 8px; font-size: 14px; }
+    .card {
+      background: white;
+      border: 1px solid #e4e8ef;
+      border-radius: 16px;
+      padding: 20px;
+      margin: 14px 0;
+      box-shadow: 0 3px 12px #17203308;
+    }
+    h2 { font-size: 18px; margin: 0 0 16px; }
+    label { display: block; font-size: 13px; color: #657087; margin: 12px 0 6px; }
+    input {
+      width: 100%; padding: 13px; border: 1px solid #dce1e9;
+      border-radius: 10px; font-size: 16px; background: white;
+    }
+    button {
+      border: 0; border-radius: 10px; padding: 13px 16px;
+      background: #315fce; color: white; font-size: 15px;
+      font-weight: bold; cursor: pointer; margin-top: 12px;
+    }
+    button.secondary { background: #e9eef8; color: #315fce; }
+    button.danger { background: #fff0f0; color: #c33; }
+    button:disabled { opacity: .5; }
+    .full { width: 100%; }
+    .row { display: flex; gap: 9px; align-items: end; }
+    .row > div { flex: 1; min-width: 0; }
+    .hidden { display: none !important; }
+    .status { font-size: 13px; color: #68758a; margin-top: 12px; white-space: pre-wrap; }
+    .success { color: #16834c; }
+    .error { color: #c33; }
+    .item {
+      border: 1px solid #e8ebf1; border-radius: 11px;
+      padding: 13px; margin-top: 9px; overflow-wrap: anywhere;
+    }
+    .item strong { display: block; margin-bottom: 5px; }
+    .item small { color: #788397; }
+    .topline { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    @media(max-width:520px) {
+      .row { flex-direction: column; align-items: stretch; gap: 0; }
+      .row button { width: 100%; }
+      .card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>X99 개발자 센터</h1>
+    <div class="sub">관리자 전용 관리 페이지</div>
+  </header>
+
+  <section id="login" class="card">
+    <h2>관리자 로그인</h2>
+    <label for="uid">관리자 UID</label>
+    <input id="uid" autocomplete="username" placeholder="관리자 UID">
+    <label for="secret">관리자 비밀키</label>
+    <input id="secret" type="password" autocomplete="current-password" placeholder="Render에 설정한 ADMIN_SECRET">
+    <button class="full" id="loginBtn">로그인</button>
+    <div id="loginStatus" class="status"></div>
+  </section>
+
+  <main id="panel" class="hidden">
+    <div class="card topline">
+      <div><strong>관리자 접속 중</strong><div class="sub">X99 관리 도구</div></div>
+      <button class="secondary" id="logoutBtn">로그아웃</button>
+    </div>
+
+    <section class="card">
+      <h2>유저 정보 조회</h2>
+      <label for="lookupUid">유저 UID</label>
+      <input id="lookupUid" placeholder="조회할 유저 UID">
+      <button id="lookupBtn">유저 조회</button>
+      <div id="userResult" class="status"></div>
+    </section>
+
+    <section class="card">
+      <h2>코인 지급</h2>
+      <label for="targetUid">받을 유저 UID</label>
+      <input id="targetUid" placeholder="유저 UID">
+      <label for="amount">지급할 코인 수</label>
+      <input id="amount" type="number" min="0" max="100000" value="100">
+      <button id="grantBtn" class="full">코인 지급하기</button>
+      <div id="grantStatus" class="status"></div>
+    </section>
+
+    <section class="card">
+      <h2>쿠폰 생성</h2>
+      <label for="code">쿠폰 코드</label>
+      <input id="code" placeholder="예: X99WELCOME">
+      <div class="row">
+        <div>
+          <label for="coins">지급 코인</label>
+          <input id="coins" type="number" min="0" value="100">
+        </div>
+        <div>
+          <label for="game">해금 게임 번호 (없으면 -1)</label>
+          <input id="game" type="number" value="-1">
+        </div>
+      </div>
+      <label for="uses">최대 사용 횟수</label>
+      <input id="uses" type="number" min="1" value="1">
+      <label for="note">쿠폰 메모</label>
+      <input id="note" maxlength="40" placeholder="이벤트 쿠폰">
+      <button id="createCodeBtn" class="full">쿠폰 만들기</button>
+      <div id="codeStatus" class="status"></div>
+    </section>
+
+    <section class="card">
+      <div class="topline">
+        <h2>쿠폰 관리</h2>
+        <button class="secondary" id="refreshCodesBtn">새로고침</button>
+      </div>
+      <div id="codesList" class="status">쿠폰 목록을 불러와 줘.</div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  const API = "https://x99-avn4.onrender.com";
+  let adminUid = "";
+  let adminToken = "";
+
+  const $ = id => document.getElementById(id);
+
+  function message(id, text, type = "") {
+    const el = $(id);
+    el.textContent = text;
+    el.className = "status " + type;
+  }
+
+  async function request(path, options = {}) {
+    const response = await fetch(API + path, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || "요청에 실패했어.");
+    }
+    return data;
+  }
+
+  function adminParams() {
+    return new URLSearchParams({
+      uid: adminUid,
+      token: adminToken
+    });
+  }
+
+  $("loginBtn").addEventListener("click", async () => {
+    const uid = $("uid").value.trim();
+    const secret = $("secret").value;
+
+    if (!uid || !secret) {
+      message("loginStatus", "UID와 비밀키를 입력해 줘.", "error");
+      return;
+    }
+
+    $("loginBtn").disabled = true;
+    message("loginStatus", "로그인 확인 중...");
+
+    try {
+      const data = await request("/api/admin/login", {
+        method: "POST",
+        body: JSON.stringify({ uid, secret })
+      });
+
+      adminUid = data.uid;
+      adminToken = data.token;
+      $("secret").value = "";
+      $("login").classList.add("hidden");
+      $("panel").classList.remove("hidden");
+      await loadCodes();
+    } catch (e) {
+      message("loginStatus", "로그인 실패: " + e.message, "error");
+    } finally {
+      $("loginBtn").disabled = false;
+    }
+  });
+
+  $("logoutBtn").addEventListener("click", () => {
+    adminUid = "";
+    adminToken = "";
+    $("panel").classList.add("hidden");
+    $("login").classList.remove("hidden");
+    $("uid").value = "";
+    message("loginStatus", "로그아웃했어.");
+  });
+
+  $("lookupBtn").addEventListener("click", async () => {
+    const uid = $("lookupUid").value.trim();
+    if (!uid) return message("userResult", "UID를 입력해 줘.", "error");
+
+    try {
+      const data = await request("/api/users/" + encodeURIComponent(uid));
+      message("userResult",
+        "UID: " + uid + "\n보유 코인: " + data.coins +
+        "\n해금 게임: " + JSON.stringify(data.unlocked || []),
+        "success"
+      );
+    } catch (e) {
+      message("userResult", "조회 실패: " + e.message, "error");
+    }
+  });
+
+  $("grantBtn").addEventListener("click", async () => {
+    const targetUid = $("targetUid").value.trim();
+    const amount = Number($("amount").value);
+
+    if (!targetUid || !Number.isInteger(amount) || amount < 0 || amount > 100000) {
+      return message("grantStatus", "UID와 0~100000 사이의 정수 코인을 입력해 줘.", "error");
+    }
+
+    try {
+      const data = await request("/api/admin/grant", {
+        method: "POST",
+        body: JSON.stringify({
+          uid: adminUid,
+          token: adminToken,
+          targetUid,
+          amount
+        })
+      });
+      message("grantStatus", "지급 완료! 현재 코인: " + data.coins, "success");
+    } catch (e) {
+      message("grantStatus", "지급 실패: " + e.message, "error");
+    }
+  });
+
+  $("createCodeBtn").addEventListener("click", async () => {
+    const code = $("code").value.trim().toUpperCase();
+    const coins = Number($("coins").value);
+    const unlockGame = Number($("game").value);
+    const maxUses = Number($("uses").value);
+    const note = $("note").value.trim();
+
+    if (!/^[A-Z0-9_-]{4,24}$/.test(code)) {
+      return message("codeStatus", "쿠폰은 영문 대문자·숫자·-_ 조합 4~24자로 입력해 줘.", "error");
+    }
+    if (!Number.isInteger(coins) || coins < 0 ||
+        !Number.isInteger(unlockGame) || !Number.isInteger(maxUses) ||
+        maxUses < 1 || (coins === 0 && unlockGame < 0)) {
+      return message("codeStatus", "코인, 게임 번호, 사용 횟수를 확인해 줘.", "error");
+    }
+
+    try {
+      await request("/api/admin/codes", {
+        method: "POST",
+        body: JSON.stringify({
+          uid: adminUid,
+          token: adminToken,
+          code,
+          coins,
+          unlockGame,
+          maxUses,
+          note
+        })
+      });
+
+      message("codeStatus", "쿠폰을 만들었어!", "success");
+      $("code").value = "";
+      await loadCodes();
+    } catch (e) {
+      message("codeStatus", "쿠폰 생성 실패: " + e.message, "error");
+    }
+  });
+
+  async function loadCodes() {
+    $("codesList").textContent = "불러오는 중...";
+    try {
+      const data = await request("/api/admin/codes?" + adminParams());
+      const list = $("codesList");
+      list.textContent = "";
+
+      if (!data.codes || !data.codes.length) {
+        list.textContent = "등록된 쿠폰이 없어.";
+        return;
+      }
+
+      data.codes.forEach(code => {
+        const item = document.createElement("div");
+        item.className = "item";
+
+        const title = document.createElement("strong");
+        title.textContent = code.code;
+
+        const detail = document.createElement("small");
+        detail.textContent =
+          "코인 " + code.coins +
+          " · 게임 " + code.unlockGame +
+          " · 사용 " + code.uses + "/" + code.maxUses +
+          (code.note ? " · " + code.note : "");
+
+        const del = document.createElement("button");
+        del.className = "danger";
+        del.textContent = "쿠폰 삭제";
+        del.addEventListener("click", async () => {
+          if (!confirm(code.code + " 쿠폰을 삭제할까?")) return;
+          try {
+            await request(
+              "/api/admin/codes/" + encodeURIComponent(code.code) +
+              "?" + adminParams(),
+              { method: "DELETE" }
+            );
+            await loadCodes();
+          } catch (e) {
+            alert("삭제 실패: " + e.message);
+          }
+        });
+
+        item.append(title, detail, document.createElement("br"), del);
+        list.appendChild(item);
+      });
+    } catch (e) {
+      message("codesList", "목록 불러오기 실패: " + e.message, "error");
+    }
+  }
+
+  $("refreshCodesBtn").addEventListener("click", loadCodes);
+})();
+</script>
+</body>
+</html>
